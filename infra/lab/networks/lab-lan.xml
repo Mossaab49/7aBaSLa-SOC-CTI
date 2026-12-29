@@ -1,0 +1,5 @@
+<!-- Réseau LAN isolé (postes employés). Pas d'IP ni de DHCP côté hôte : OPNsense fait tout. -->
+<network>
+  <name>lab-lan</name>
+  <bridge name='virbr-lan' stp='on' delay='0'/>
+</network>

@@ -1,0 +1,30 @@
+<group name="cti_lab,">
+
+  <rule id="100210" level="7">
+    <if_sid>5715</if_sid>
+    <user>^fileadmin$</user>
+    <description>CTI-LAB: SSH login of fileadmin from $(srcip)</description>
+    <mitre>
+      <id>T1021.004</id>
+    </mitre>
+  </rule>
+
+  <rule id="100211" level="10">
+    <if_sid>5902</if_sid>
+    <match>new user</match>
+    <description>CTI-LAB: new Linux user $(dstuser) created</description>
+    <mitre>
+      <id>T1136.001</id>
+    </mitre>
+  </rule>
+
+  <rule id="100212" level="10">
+    <if_sid>5402,5403</if_sid>
+    <match>/etc/shadow</match>
+    <description>CTI-LAB: sudo on /etc/shadow by $(srcuser)</description>
+    <mitre>
+      <id>T1003.008</id>
+    </mitre>
+  </rule>
+
+</group>

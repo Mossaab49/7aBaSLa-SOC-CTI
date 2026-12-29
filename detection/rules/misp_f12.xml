@@ -1,0 +1,7 @@
+<group name="local,misp_f12,">
+  <rule id="100149" level="12">
+    <decoded_as>json</decoded_as>
+    <field name="integration">^misp-f12$</field>
+    <description>MISP F12 match for $(indicator)</description>
+  </rule>
+</group>

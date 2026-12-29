@@ -1,0 +1,151 @@
+\chapter{Implementation of the CTI Platform}\label{ch:cti}
+
+This chapter describes the intelligence and offensive side of the platform, built by Safwane
+Damir on PC3. The design follows one idea: an indicator or a vulnerability is only useful when it
+keeps its source, its date and a link to the systems it can affect.
+
+\section{Hosting and private access}
+Two Ubuntu Server guests run on VMware Workstation, each with its own storage, jobs and recovery
+point (Table~\ref{tab:ctivms}). Both applications are deployed with Docker Compose, and local
+overrides are kept apart from the upstream files.
+
+\begin{table}[H]
+\centering\small
+\caption{CTI virtual machines}\label{tab:ctivms}
+\begin{tabular}{@{}llccc@{}}
+\toprule
+\textbf{Guest} & \textbf{Application} & \textbf{vCPU} & \textbf{RAM} & \textbf{Disk} \\
+\midrule
+CTI-01  & OpenCTI & 6 & 14\,GiB & 100\,GiB \\
+MISP-01 & MISP    & 4 & 6\,GiB  & 60\,GiB \\
+\bottomrule
+\end{tabular}
+\end{table}
+
+The guests accept SSH only from the host adapter and only with keys, with password and root logins
+disabled. The web interfaces are reached through local port forwards, and the SOC reaches MISP
+over its private HTTPS name on Tailscale. Logs are rotated, a job warns when a disk passes 80\,\%
+and cold snapshots are taken before major changes.
+
+We give each platform a distinct role: \tool{MISP} holds high-volume, typed observables and
+sightings, \tool{OpenCTI} holds knowledge that needs relationships and written assessments, and
+\tool{Wazuh} remains the source of security telemetry.
+
+\section{MISP: collection and sharing}
+\subsection{Organisation and accounts}
+Separate API accounts serve collection, read-only lookup and sighting writing, so a search
+integration can never modify provider records. Events are kept unpublished and restricted to
+\emph{Your organisation only}. Imported attributes default to \texttt{to\_ids=false}: they can be
+searched and reviewed without being treated as detection indicators automatically.
+
+\subsection{Threat feeds}
+Four abuse.ch sources are collected on a schedule (Table~\ref{tab:feeds}). Stable identifiers
+derived from the source and value let a repeated import recognise records that already exist.
+
+\begin{table}[H]
+\centering\small
+\caption{Threat-feed collection in MISP}\label{tab:feeds}
+\begin{tabularx}{\linewidth}{@{}lXl@{}}
+\toprule
+\textbf{Provider} & \textbf{Collected content} & \textbf{Schedule} \\
+\midrule
+Feodo Tracker & Botnet command-and-control IP addresses & Daily \\
+ThreatFox     & Domains, URLs, hashes and IP/port pairs of the last seven days & Hourly \\
+URLhaus       & Up to 1\,000 recent malware URLs with their status & Hourly \\
+MalwareBazaar & Latest 100 SHA-256 hashes (no malware binary downloaded) & Hourly \\
+\bottomrule
+\end{tabularx}
+\end{table}
+
+The full provider exports are also archived with local SQLite indexes, so an analyst can check a
+value that left the recent feed window without ever contacting the suspicious destination.
+
+\capture{cti-01-misp-events.png}{MISP interface: list of events collected from the threat feeds}
+
+\section{OpenCTI: knowledge base}
+\subsection{Deployment and access}
+OpenCTI runs with a worker and connectors for STIX import and for STIX, CSV and text export. The
+organisation \emph{7aBaSLa} is the author of internal records, and platform administration,
+analyst work and service accounts are separated. Public references are marked
+\texttt{TLP:CLEAR} and restricted exchanges \texttt{TLP:AMBER+STRICT}.
+
+\subsection{Vulnerability and advisory intelligence}
+The CVE identifier joins complementary sources, each answering a different question
+(Table~\ref{tab:vuln}).
+
+\begin{table}[H]
+\centering\small
+\caption{Vulnerability and advisory sources}\label{tab:vuln}
+\begin{tabularx}{\linewidth}{@{}lX@{}}
+\toprule
+\textbf{Source} & \textbf{Question answered} \\
+\midrule
+CISA KEV        & Is exploitation of the flaw documented? \\
+NIST NVD        & How is the flaw described, and how severe is it (CVSS)? \\
+FIRST EPSS      & How likely is exploitation, to order the reviews? \\
+DGSSI / maCERT  & What has the Moroccan authority published about the product? \\
+CERT-FR, MSRC   & Which further advisories should the analyst read? \\
+MITRE ATT\&CK   & Which techniques does an observation relate to? \\
+\bottomrule
+\end{tabularx}
+\end{table}
+
+Severity, exploitation evidence, probability and local relevance are deliberately kept separate:
+a high score does not mean that our systems are affected. That requires the installed product, its
+exact package revision and its configuration.
+
+\subsection{Modelling the organisation}
+Hosts, virtual machines and services are modelled as distinct \emph{Infrastructure} objects with
+directional relationships (hosting, authentication, file access, telemetry). The model is
+generated as a STIX 2.1 bundle with stable identifiers, so an analyst can see that an outage of
+PC1 has very different consequences from a stopped agent on FILE-01.
+
+\capture{cti-02-opencti-dashboard.png}{OpenCTI interface: dashboard of the knowledge base}
+
+\section{Exchange between MISP and OpenCTI}
+Intelligence moves between the two platforms along controlled paths, not by copying everything:
+\begin{itemize}
+  \item a \textbf{scheduled bridge} runs every 15 minutes, checks the identity and marking of one
+        approved MISP event and updates the matching OpenCTI report; any mismatch stops it;
+  \item an \textbf{analyst selection} promotes a chosen provider indicator into OpenCTI, keeping
+        its source and marking;
+  \item the \textbf{return path} exports selected indicators from OpenCTI to a private MISP event
+        in STIX 2.1, excluded from the scheduled bridge to avoid loops.
+\end{itemize}
+
+\section{Local AI assistant}
+The assistant helps an analyst triage alerts without sending internal data to a hosted model. It
+runs on the GPU of PC3 with \tool{Ollama} (\texttt{qwen3:4b} for text generation and
+\texttt{qwen3-embedding:0.6b} for retrieval) and follows a \emph{Retrieval-Augmented Generation}
+pipeline: documents and records are split into passages, indexed and retrieved by similarity,
+keywords and exact identifiers, and the model writes its answer from those passages only.
+
+It reads Wazuh alerts through a dedicated read-only indexer account. Its drafts show their
+sources and times, state when evidence is missing and must be approved by a reviewer before
+export. This last point comes from an early test in which the model claimed that nothing was
+missing although no server-side outcome was available.
+
+\section{Adversary emulation: MITRE CALDERA}
+\tool{CALDERA} runs on the Kali guest. Its agent, \emph{Sandcat}, is started on a target and
+connects \emph{outwards} to the server, as real malware does, then executes the abilities of an
+adversary profile. Six scenarios organise the exercises (Table~\ref{tab:adv}); those that enter
+from the network are played with classic tools from the same machine.
+
+\begin{table}[H]
+\centering\small
+\caption{Attack scenarios}\label{tab:adv}
+\begin{tabularx}{\linewidth}{@{}llXl@{}}
+\toprule
+\textbf{ID} & \textbf{Scenario} & \textbf{Main actions} & \textbf{Expected rules} \\
+\midrule
+ADV-01 & External web threat & Port scan, login brute force & 100104, 100106, 100149 \\
+ADV-02 & Credential abuse & Repeated SSH failures & 100103, 100210 \\
+ADV-03 & Compromised workstation & CALDERA profile: discovery, new account & 100101, 100102, 100200--202 \\
+ADV-04 & Malicious insider & Share access, sensitive files & 100211, 100212 \\
+ADV-05 & Known indicator & Traffic matching a MISP value & 100149 \\
+ADV-06 & Multi-asset incident & Chain of the previous scenarios & all \\
+\bottomrule
+\end{tabularx}
+\end{table}
+
+\capture{cti-03-caldera-operation.png}{CALDERA interface: an operation running against the workstation}

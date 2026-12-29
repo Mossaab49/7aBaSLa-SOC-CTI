@@ -1,0 +1,31 @@
+\chapter*{Abstract}
+\addcontentsline{toc}{chapter}{Abstract}
+\thispagestyle{plain}
+
+Cyber attacks grow faster and more frequent every year. To face them, an organisation needs
+two complementary capabilities: a \emph{Security Operations Center} (SOC) that detects and
+responds to attacks, and \emph{Cyber Threat Intelligence} (CTI) that explains who the attackers
+are, how they operate and which traces they leave behind.
+
+In this project we design, deploy and evaluate a complete SOC and CTI chain for a small virtual
+enterprise called \textbf{7aBaSLa}, built entirely with free and open-source tools. The
+enterprise network is protected by an OPNsense firewall with a Suricata intrusion prevention
+system, and contains an Active Directory domain controller, a Samba file server, an employee
+workstation and a public web application placed in a DMZ. Every machine ships its logs to the
+Wazuh SIEM, where thirteen custom detection rules mapped to the MITRE ATT\&CK framework turn
+raw events into actionable alerts. Serious alerts open cases in TheHive, are enriched by Cortex
+and are correlated against a private threat-intelligence base held in MISP and modelled in
+OpenCTI. A local AI assistant produces triage summaries without sending any internal data to an
+external service, and MITRE CALDERA emulates realistic adversary behaviour against the
+endpoints.
+
+The platform runs on three personal computers linked by a private Tailscale network, so that the
+lab stays isolated from the Internet while the SOC and CTI stacks remain on separate hosts. Our
+evaluation shows a full chain from attack to response: a network scan is blocked by the IPS and,
+six seconds later, enriched with a matching MISP indicator; a brute-force attempt is detected,
+investigated through a playbook and contained at the firewall. The result is a reproducible,
+low-cost reference architecture that connects detection, response and intelligence end to end.
+
+\vspace{0.6cm}
+\noindent\textbf{Keywords:} SOC, Cyber Threat Intelligence, SIEM, Wazuh, Suricata, OPNsense,
+MISP, OpenCTI, TheHive, Cortex, MITRE ATT\&CK, STIX.

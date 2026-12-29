@@ -1,0 +1,64 @@
+\chapter{Introduction}\label{ch:intro}
+
+\section{Context}
+Almost every organisation today depends on its computers and its network, and attackers know it.
+Ransomware, data theft and phishing campaigns strike small and large companies every day. To
+defend itself, an organisation cannot rely on a firewall and an antivirus alone. It must
+\emph{see} what happens on its systems, \emph{understand} the attacks it faces and \emph{react}
+quickly.
+
+Seeing, understanding and reacting is the role of a \textbf{Security Operations Center (SOC)}: a
+team and a set of tools that watch an organisation's systems continuously, detect suspicious
+events and respond to incidents. A SOC becomes far more effective when it is fed with
+\textbf{Cyber Threat Intelligence (CTI)}: structured knowledge about attackers, their goals,
+their techniques and the traces they leave behind, such as IP addresses, domain names and file
+hashes. The SOC answers \emph{what is happening on our systems}; CTI answers \emph{what we
+already know about what we observe}.
+
+\section{Problem statement}
+Commercial SOC and CTI platforms are powerful but expensive, and their inner workings are hidden
+behind a paywall. Students and small organisations therefore struggle to learn how the pieces
+fit together: where the logs come from, how an alert is created, how an analyst handles a case,
+and how threat intelligence makes detection sharper. This project addresses one central question:
+
+\begin{center}
+\emph{Can we build a small but realistic SOC and CTI chain, using only free and open-source
+tools, that detects, blocks and explains real attack techniques against an enterprise network?}
+\end{center}
+
+\section{Objectives}
+The objectives of the project are to:
+\begin{enumerate}
+  \item Build a virtual enterprise network with the usual zones (LAN, DMZ, WAN) and services
+        (firewall, domain controller, file server, workstation and web server).
+  \item Collect the security logs of every machine in a single SIEM (Wazuh).
+  \item Detect and block network attacks with an IDS/IPS (Suricata).
+  \item Handle incidents in a case-management platform (TheHive) with automated analysis (Cortex).
+  \item Collect, store and share threat intelligence (MISP, OpenCTI) and link it to the SOC.
+  \item Emulate adversary techniques and map every detection to the MITRE ATT\&CK framework.
+  \item Add a local AI assistant that triages alerts with CTI context, with no external service.
+\end{enumerate}
+
+\section{Team and organisation of the work}
+The project was carried out by a team of two students, who divided the work along the natural
+boundary between defence and intelligence:
+\begin{itemize}
+  \item \textbf{SOC part --- Mossaab Saouti:} the virtual lab and hypervisor, the OPNsense
+        firewall and Suricata IPS, the Active Directory, file and web servers, the Wazuh SIEM
+        with all custom detection rules, the Wazuh--MISP integration and the incident-response
+        platform (TheHive, Cortex and the response playbooks).
+  \item \textbf{CTI and offensive part --- Safwane Damir:} the MISP and OpenCTI platforms, threat
+        collection and the vulnerability and advisory feeds, the organisational STIX model, the
+        MISP\,$\leftrightarrow$\,OpenCTI exchange, the local AI assistant and the MITRE CALDERA
+        adversary emulation.
+\end{itemize}
+The two parts run on separate computers and are linked by a private VPN, which lets the team keep
+the resource-intensive SOC and CTI stacks apart while still sharing intelligence end to end.
+
+\section{Organisation of the report}
+Chapter~\ref{ch:background} introduces the main concepts. Chapter~\ref{ch:requirements} states
+the requirements the team set for itself. Chapter~\ref{ch:architecture} presents the overall
+architecture of the lab. Chapters~\ref{ch:soc} and~\ref{ch:cti} describe the implementation of
+the SOC and CTI parts respectively. Chapter~\ref{ch:tests} reports the tests and their results,
+including two end-to-end walkthroughs. Chapter~\ref{ch:conclusion} discusses the limits of the
+work and concludes. The appendix lists the custom rule files and the port map.

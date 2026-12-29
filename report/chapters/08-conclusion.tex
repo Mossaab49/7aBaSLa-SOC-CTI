@@ -1,0 +1,30 @@
+\chapter{Conclusion}\label{ch:conclusion}
+
+\section{Results}
+The project delivers a complete chain from attack to intelligence, using free tools and three
+personal computers. Five enterprise machines report to one SIEM, thirteen custom rules mapped to
+MITRE ATT\&CK describe what matters to the organisation, an IPS blocks scans at the border, serious
+alerts become cases with a playbook, and MISP and OpenCTI give every observation a context. A
+local assistant helps the analyst while the data stays inside the lab.
+
+The work also shows three things that a diagram does not: an intelligence match is context and not
+a verdict; a missing alert can come from any link of the chain, from the log to the agent to the
+manager, and not only from the rule; and a response must be verified from the point of view of the
+attacker.
+
+\section{Limitations}
+\begin{itemize}
+  \item The lab is small, with no real users, so it produces little noise and says nothing about
+        false-positive rates at scale.
+  \item The host of the enterprise and the test attacker share the same WAN address.
+  \item TheHive uses a test profile and some tools keep default settings, which is acceptable in
+        an isolated lab but not in production.
+  \item The enrichment depends on PC3: when it is switched off, alerts arrive without MISP context.
+  \item The web application injection attacks sent in a POST body do not appear in the Apache
+        access log and need application-level logging.
+\end{itemize}
+
+\section{Perspectives}
+The natural next steps are to add detection rules for Windows authentication failures and web
+application attacks, to automate containment from TheHive with a responder, to move the backups to
+a separate disk and to evaluate the assistant against decisions reviewed by independent analysts.

@@ -1,0 +1,6 @@
+# Base créée sur le serveur à partir de init.sql
+data/*.db
+# Images envoyées par les utilisateurs
+uploads/*
+!uploads/.gitkeep
+!uploads/.htaccess

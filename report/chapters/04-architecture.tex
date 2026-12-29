@@ -1,0 +1,85 @@
+\chapter{Architecture}\label{ch:architecture}
+
+\section{Overview}
+Figure~\ref{fig:architecture-concept.png} shows the idea of the project as a continuous loop. An
+attacker targets the enterprise (\emph{Attack}); the enterprise machines produce logs
+(\emph{Collect}); the SOC turns those logs into alerts and cases (\emph{Detect \& respond}); the
+CTI platforms add context to the alerts (\emph{Enrich}); and the results are written up and
+shared (\emph{Report}), feeding back into better detection.
+
+\capture[0.94]{architecture-concept.png}{Concept of the integrated SOC and CTI chain}
+
+\section{Three hosts, one enterprise}
+The lab runs on three computers (Table~\ref{tab:hosts}). Splitting the roles keeps the
+resource-intensive SOC and CTI stacks off the 16\,GB host that runs the enterprise, and lets each
+team member operate their own stack independently.
+
+\begin{table}[H]
+\centering
+\caption{Physical hosts}\label{tab:hosts}
+\begin{tabularx}{\linewidth}{@{}lllX@{}}
+\toprule
+\textbf{Host} & \textbf{Hardware} & \textbf{Role} & \textbf{Main content} \\
+\midrule
+PC1 (Omarchy) & i5, 16\,GB & Enterprise & KVM: OPNsense, DC-01, FILE-01, WS-01, WEB-01 \\
+PC2 (Linux Mint) & i7, 32\,GB & SOC & Docker: Wazuh, TheHive, Cortex \\
+PC3 (Windows 11) & 32\,GB, RTX 5060 & CTI \& attack & VMware: OpenCTI, MISP, Kali, CALDERA \\
+\bottomrule
+\end{tabularx}
+\end{table}
+
+\section{The virtual enterprise network}
+The fictional company is called \textbf{7aBaSLa}; its Windows domain is \texttt{7aBaSLa.lab}.
+Every virtual machine has a single network card on an isolated network, so \emph{all} traffic
+between zones is forced through the OPNsense firewall, where each policy decision can be observed.
+
+\begin{table}[H]
+\centering
+\caption{Enterprise networks and machines}\label{tab:networks}
+\begin{tabularx}{\linewidth}{@{}llX@{}}
+\toprule
+\textbf{Zone} & \textbf{Network} & \textbf{Machines} \\
+\midrule
+WAN & 192.168.122.0/24 & OPNsense WAN interface (.202); the lab host stands in for the Internet \\
+LAN & 192.168.10.0/24  & DC-01 (.10, Windows Server 2025), FILE-01 (.20, Ubuntu + Samba), WS-01 (Windows 10) \\
+DMZ & 192.168.20.0/24  & WEB-01 (.10, Ubuntu + Apache, the enterprise web application) \\
+VPN & 100.64.0.0/10    & PC1, PC2, PC3, CTI-01, MISP-01 and Kali, each with a fixed address \\
+\bottomrule
+\end{tabularx}
+\end{table}
+
+\section{Data flows}\label{sec:flows}
+Figure~\ref{fig:topology-flows.png} shows every host, machine and service and numbers the main data flows of the lab, and
+Table~\ref{tab:flows} gives the source, destination and port of each. All flows between the
+computers travel over the Tailscale VPN, so no service is ever exposed to the Internet (NF1).
+
+\begin{landscape}
+\begin{figure}[p]
+\centering
+\includegraphics[width=\linewidth,height=0.9\textheight,keepaspectratio]{topology-flows.png}
+\caption{Topology of the lab and numbered data flows}\label{fig:topology-flows.png}
+\end{figure}
+\end{landscape}
+
+\begin{table}[H]
+\centering\small
+\caption{Data flows of the lab}\label{tab:flows}
+\begin{tabularx}{\linewidth}{@{}c>{\raggedright\arraybackslash}p{2.7cm}>{\raggedright\arraybackslash}p{4.4cm}l>{\raggedright\arraybackslash}X@{}}
+\toprule
+\textbf{\#} & \textbf{Flow} & \textbf{Source $\rightarrow$ destination} & \textbf{Port} & \textbf{Purpose} \\
+\midrule
+1 & Security logs & Wazuh agents $\rightarrow$ manager (PC2) & 1514/1515 & Send events, enrol agents \\
+2 & Attacks & Kali $\rightarrow$ OPNsense WAN $\rightarrow$ WEB-01 & 80, 22 & Emulated attacks via the WAN \\
+3 & C2 & Sandcat (WS-01) $\leftrightarrow$ CALDERA (Kali) & 8888 & Adversary emulation \\
+4 & Domain services & WS-01, FILE-01 $\rightarrow$ DC-01; WS-01 $\rightarrow$ FILE-01 & 88/389/53/445 & Kerberos, LDAP, DNS, SMB \\
+5 & IOC lookup (F12) & Wazuh manager $\rightarrow$ MISP-01 & 443 & Check IPs and hashes \\
+6 & Alert to case & Wazuh $\rightarrow$ TheHive $\leftrightarrow$ Cortex & 9000/9443 & Incident handling \\
+7 & Cortex enrichment & Cortex MISP analyzer $\rightarrow$ MISP-01 & 443 & Context for observables \\
+8 & CTI sharing & Feeds $\rightarrow$ MISP/OpenCTI; MISP $\leftrightarrow$ OpenCTI & 443 & Collect, store, link \\
+9 & AI triage & Wazuh + OpenCTI $\rightarrow$ assistant $\rightarrow$ analyst & 9200 & Triage summaries \\
+\bottomrule
+\end{tabularx}
+\end{table}
+
+\keypoint{A guest on the LAN or DMZ does not need its own VPN identity: its telemetry is routed
+by OPNsense to the lab WAN, carried by PC1's NAT, and then sent over Tailscale to the SOC.}

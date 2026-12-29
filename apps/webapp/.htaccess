@@ -1,0 +1,8 @@
+# Pas de liste des fichiers d'un dossier
+Options -Indexes
+DirectoryIndex index.php
+
+# Fichiers du projet qui ne doivent pas être servis
+<FilesMatch "^(init\.sql|README\.md|\.gitignore)$">
+    Require all denied
+</FilesMatch>

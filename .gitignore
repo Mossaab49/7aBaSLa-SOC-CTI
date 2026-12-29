@@ -1,4 +1,4 @@
-# Mots de passe et clés
+# Secrets
 .env
 .env.*
 !.env.example
@@ -17,7 +17,7 @@ infra/**/misp
 *password*
 wazuh_indexer_ssl_certs/
 
-# Disques de VM et ISO (trop gros)
+# VM disks and ISO images
 *.iso
 *.qcow2
 *.img
@@ -27,7 +27,7 @@ wazuh_indexer_ssl_certs/
 *.vmem
 *.vmsn
 
-# Données du site web
+# Web application data
 apps/webapp/data/*
 !apps/webapp/data/.htaccess
 apps/webapp/uploads/*
@@ -36,7 +36,7 @@ apps/webapp/uploads/*
 *.db
 *.sqlite
 
-# Fichiers temporaires
+# Temporary files
 *.log
 *.zip
 *.bak
@@ -48,7 +48,7 @@ node_modules/
 .DS_Store
 Thumbs.db
 
-# Fichiers créés par LaTeX
+# LaTeX build files
 *.aux
 *.toc
 *.lof

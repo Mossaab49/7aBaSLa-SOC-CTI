@@ -1,0 +1,52 @@
+\chapter{Requirements}\label{ch:requirements}
+
+The project began from an architecture diagram of a SOC linked to a CTI platform rather than a
+written brief. From that diagram the team derived its own requirements, each with an identifier
+(F for functional, NF for non-functional) that the rest of the report refers to.
+
+\section{Functional requirements}
+
+\begin{table}[H]
+\centering
+\caption{Functional requirements}\label{tab:freq}
+\begin{tabularx}{\linewidth}{@{}lXl@{}}
+\toprule
+\textbf{ID} & \textbf{Requirement} & \textbf{Part} \\
+\midrule
+F1--F3   & Wazuh SIEM deployed, with agents and Sysmon on the enterprise machines & SOC \\
+F6       & Emulated attacks produce Wazuh alerts carrying their MITRE ATT\&CK identifier & Both \\
+F7       & Custom Wazuh rules, each validated with \texttt{wazuh-logtest} and a real action & SOC \\
+F8       & OpenCTI deployed with connectors (MITRE ATT\&CK, vulnerability feeds) & CTI \\
+F12      & Wazuh queries MISP for the IPs and hashes in its alerts; a known IOC raises the alert & Both \\
+F15--F17 & Local AI assistant that summarises alerts with CTI context & CTI \\
+F18      & Firewall with three networks: WAN, LAN and DMZ & SOC \\
+F19      & Firewall policy: deny by default, restricted DMZ, NAT from the WAN to the web server & SOC \\
+F20      & IPS blocks at least one attack, with before/after evidence & SOC \\
+F21      & IDS alerts and firewall logs are forwarded to Wazuh & SOC \\
+F22      & Domain controller (Active Directory + DNS) with Sysmon and a Wazuh agent; workstation joined & SOC \\
+F23      & File server joined to the domain; access to the share appears in Wazuh & SOC \\
+F24      & TheHive and Cortex deployed; a case exists and a Cortex analyzer runs on an observable & SOC \\
+F26      & Enterprise web application in the DMZ, with its logs forwarded to Wazuh & SOC \\
+\bottomrule
+\end{tabularx}
+\end{table}
+
+\section{Non-functional requirements}
+\begin{itemize}
+  \item \textbf{NF1 --- Isolation:} the lab is never exposed to the Internet.
+  \item \textbf{NF2 --- Cost:} only free and open-source tools are used.
+  \item \textbf{NF3 --- Resources:} each computer keeps at least 20\,\% of its RAM free.
+  \item \textbf{NF4 --- Recovery:} snapshots of a working lab are kept.
+  \item \textbf{NF5 --- Secrets:} no password or API key is stored in the Git repository.
+  \item \textbf{NF6 --- Speed:} less than five minutes between an attack and its Wazuh alert.
+\end{itemize}
+
+\section{Constraints}
+\begin{itemize}
+  \item \textbf{Hardware:} three personal computers only (16\,GB, 32\,GB and 32\,GB of RAM). This
+        is why the virtual machines on the 16\,GB host are never all started at the same time.
+  \item \textbf{Location:} the two students often work from different places, so every link
+        between computers goes through the Tailscale VPN with fixed addresses.
+  \item \textbf{No production exposure:} the deliberately vulnerable web application and the
+        attack tools stay confined to the isolated lab.
+\end{itemize}

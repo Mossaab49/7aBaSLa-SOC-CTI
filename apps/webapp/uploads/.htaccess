@@ -1,0 +1,5 @@
+# [FAILLE-POSSIBLE] Bloque l'exécution de scripts dans uploads/ (empêche un web shell, T1505.003).
+Options -Indexes
+<FilesMatch "\.(?i:ph(p[0-9]*|t|tml|ar|ps))$">
+    Require all denied
+</FilesMatch>

@@ -1,0 +1,126 @@
+% =====================================================================
+%  7aBaSLa - Integrated SOC and Cyber Threat Intelligence
+%  Final report - ENSA Tangier - Cybersecurity Engineering
+%  Authors: Mossaab Saouti, Safwane Damir
+%  Compile: latexmk -pdf main.tex
+% =====================================================================
+\documentclass[11pt,a4paper]{report}
+\usepackage[T1]{fontenc}
+\usepackage[utf8]{inputenc}
+\usepackage[english]{babel}
+\usepackage{lmodern}
+\usepackage[margin=2.3cm]{geometry}
+\usepackage{graphicx,xcolor,listings,float,booktabs,tabularx,array,enumitem}
+\usepackage[most]{tcolorbox}
+\usepackage{titlesec}
+\usepackage{fancyhdr}
+\usepackage{caption}
+\usepackage{etoolbox,needspace,pdflscape}
+\usepackage{hyperref}
+
+% ---------- Colours (ENSA / UAE blue) ----------
+\definecolor{ensablue}{HTML}{004890}
+\definecolor{ensagrey}{HTML}{6B6B6B}
+\definecolor{ensalight}{HTML}{EAF1F8}
+\hypersetup{colorlinks,linkcolor=ensablue,urlcolor=ensablue,citecolor=ensablue,
+  pdftitle={Integrated SOC and Cyber Threat Intelligence - 7aBaSLa},
+  pdfauthor={Mossaab Saouti, Safwane Damir}}
+
+% ---------- Chapter / section titles ----------
+\titleformat{\chapter}[hang]{\Huge\bfseries\color{ensablue}}{\thechapter\quad}{0pt}{}
+\titlespacing*{\chapter}{0pt}{-18pt}{16pt}
+\titleformat{\section}{\Large\bfseries\color{ensablue}}{\thesection}{0.7em}{}
+\titleformat{\subsection}{\large\bfseries\color{ensablue!85}}{\thesubsection}{0.6em}{}
+
+% ---------- Header / footer ----------
+\pagestyle{fancy}
+\fancyhf{}
+\fancyhead[L]{\small\color{ensagrey}7aBaSLa -- SOC \& CTI}
+\fancyhead[R]{\small\color{ensagrey}\leftmark}
+\fancyfoot[C]{\thepage}
+\renewcommand{\headrulewidth}{0.4pt}
+\fancypagestyle{plain}{\fancyhf{}\fancyfoot[C]{\thepage}\renewcommand{\headrulewidth}{0pt}}
+
+% ---------- Code listings ----------
+\lstset{basicstyle=\ttfamily\footnotesize,breaklines=true,frame=single,
+  backgroundcolor=\color{gray!7},rulecolor=\color{ensagrey!50},columns=fullflexible,
+  keepspaces=true,xleftmargin=4pt,aboveskip=8pt,belowskip=6pt}
+
+% ---------- Captions ----------
+\captionsetup{font=small,labelfont={bf,color=ensablue}}
+
+% ---------- Helpers ----------
+\graphicspath{{figures/}}
+% Screenshot: shows a labelled grey box until the file exists in figures/
+\newcommand{\capture}[3][0.82]{%
+  \begin{figure}[H]\centering
+  \IfFileExists{figures/#2}{\setlength{\fboxsep}{0pt}\fcolorbox{ensagrey!40}{white}{\includegraphics[width=#1\linewidth]{#2}}}%
+    {\fcolorbox{ensagrey!60}{ensalight}{\parbox[c][3.4cm][c]{0.78\linewidth}{\centering\color{ensagrey}%
+      \textbf{Screenshot to insert}\\[4pt]\texttt{#2}}}}
+  \caption{#3}\label{fig:#2}\end{figure}}
+% Key takeaway box
+\newcommand{\keypoint}[1]{%
+  \begin{tcolorbox}[colframe=ensablue,colback=ensalight,boxrule=0.6pt,left=6pt,right=6pt,top=4pt,bottom=4pt]
+  #1\end{tcolorbox}}
+\newcommand{\tool}[1]{\textsf{#1}}
+\setlist{itemsep=2pt,topsep=4pt}
+\renewcommand{\arraystretch}{1.25}
+\addto\captionsenglish{\renewcommand{\bibname}{References}}
+
+% Chapters follow each other without forcing a new page (keeps the report compact)
+\makeatletter
+\newcommand{\compactchapters}{%
+  \patchcmd{\chapter}{\if@openright\cleardoublepage\else\clearpage\fi}{\par\needspace{14\baselineskip}\vspace{14pt}}{}{}}
+\makeatother
+\setcounter{tocdepth}{1}
+
+\begin{document}
+
+% =====================================================================
+%  Title page
+% =====================================================================
+\begin{titlepage}
+  \centering
+  \IfFileExists{figures/logo-ensat.png}{\includegraphics[height=2.4cm]{logo-ensat.png}\\[0.7cm]}{}
+  {\large Abdelmalek Essaadi University}\\[0.15cm]
+  {\large National School of Applied Sciences of Tangier}\\[0.15cm]
+  {\large Cybersecurity Engineering}\\[2.0cm]
+  {\color{ensablue}\rule{\linewidth}{1.2pt}}\\[0.5cm]
+  {\Huge\bfseries\color{ensablue} 7aBaSLa}\\[0.3cm]
+  {\LARGE\bfseries\color{ensablue} An Integrated Security Operations Center\\[0.15cm]
+   and Cyber Threat Intelligence Platform}\\[0.5cm]
+  {\color{ensablue}\rule{\linewidth}{1.2pt}}\\[0.5cm]
+  {\large Design, deployment and evaluation of a free and open-source\\
+   detection, response and intelligence chain in a virtual enterprise}\\[2.0cm]
+  {\large\textbf{Prepared by}}\\[0.3cm]
+  {\Large Mossaab \textsc{Saouti}}\\[0.15cm]
+  {\Large Safwane \textsc{Damir}}
+  \vfill
+  {\large Academic year 2026--2027}
+\end{titlepage}
+
+% =====================================================================
+%  Front matter
+% =====================================================================
+\pagenumbering{roman}
+\input{chapters/00-abstract}
+\tableofcontents
+\input{chapters/00-acronyms}
+
+\clearpage
+\pagenumbering{arabic}
+\input{chapters/01-introduction}
+\compactchapters
+\input{chapters/02-background}
+\input{chapters/03-requirements}
+\input{chapters/04-architecture}
+\input{chapters/05-soc-implementation}
+\input{chapters/06-cti-implementation}
+\input{chapters/07-tests-results}
+\input{chapters/08-conclusion}
+\input{chapters/09-references}
+
+\appendix
+\input{chapters/10-appendix}
+
+\end{document}

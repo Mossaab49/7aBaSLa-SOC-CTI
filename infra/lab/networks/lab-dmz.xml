@@ -1,0 +1,5 @@
+<!-- Réseau DMZ isolé (serveur web). Pas d'IP ni de DHCP côté hôte : OPNsense fait tout. -->
+<network>
+  <name>lab-dmz</name>
+  <bridge name='virbr-dmz' stp='on' delay='0'/>
+</network>

@@ -1,0 +1,130 @@
+\chapter{Tests and Results}\label{ch:tests}
+
+A control is only proven where its effect can be observed: a firewall rule needs a connection
+test, an agent needs its event in the index and a response needs a case. This chapter applies that
+principle.
+
+\section{Summary of the tests}
+\begin{table}[H]
+\centering\small
+\caption{Detection and response tests}\label{tab:tests}
+\begin{tabularx}{\linewidth}{@{}>{\raggedright\arraybackslash}p{6.0cm}Xl@{}}
+\toprule
+\textbf{Test} & \textbf{Observed result} & \textbf{Req.} \\
+\midrule
+Routes from WS-01 and WEB-01; DMZ to LAN ping & First hop is OPNsense; 100\,\% packet loss & F18, F19 \\
+Nmap scan, Suricata in IDS mode & Alert in Wazuh (rule 86601) & F21 \\
+Same scan, Suricata in IPS mode & Action \texttt{blocked} & F20 \\
+Employee logon to the domain & Windows event 4624 on DC-01 & F22 \\
+Employee writes in the share & Four alerts with key \texttt{partage}, user and client address & F23 \\
+Real actions for rules 100100--100106 & The seven rules raise alerts & F7 \\
+Discovery commands on WS-01 & Rules 100200--100202 raise alerts & F7 \\
+Sensitive actions on FILE-01 & Rules 100210--100212 raise alerts & F7 \\
+Nmap scan from a known address & 100104, then 100149 about six seconds later & F12 \\
+Alerts forwarded to TheHive & PB1, PB2 and PB3 alerts created, duplicate suppressed & F24 \\
+Address placed in \texttt{blocked\_ips} & HTTP connection times out & F19 \\
+\bottomrule
+\end{tabularx}
+\end{table}
+
+\section{Walkthrough 1: from a blocked scan to an intelligence match}
+The lab address \texttt{192.168.122.1} is recorded in a private MISP event as an authorised
+exercise source. A scan launched from it produces the sequence of Table~\ref{tab:walk1}.
+
+\begin{table}[H]
+\centering\small
+\caption{Walkthrough 1, 22 December 2026}\label{tab:walk1}
+\begin{tabularx}{\linewidth}{@{}llX@{}}
+\toprule
+\textbf{Time} & \textbf{Rule} & \textbf{Meaning} \\
+\midrule
+19:43:44 & 100104 (level 10) & The IPS blocked the scan \\
+19:43:50 & 100149 (level 12) & The source address is known in MISP \\
+\bottomrule
+\end{tabularx}
+\end{table}
+
+In about six seconds the analyst holds two different facts: what the network control did, and what
+the organisation already knows about the source. The Cortex MISP analyzer, run by hand from
+TheHive, confirms the same match. Both queries use the same database, so they count as one source,
+not two.
+
+\section{Walkthrough 2: a brute force and a containment that did not contain}
+Repeated SSH failures against WEB-01 raise rule 100103, and a TheHive case is opened with
+playbook PB1. The address is confirmed in MISP, added to \texttt{blocked\_ips} and the case is
+closed as a true positive. \textbf{The web server still answered.}
+
+The cause lay in the firewall: its port forwards used the \texttt{rdr pass} mode, which redirects
+traffic \emph{without} evaluating the filtering rules, so the block rule was never consulted. The
+fix puts the exclusion inside the forwards themselves:
+
+\begin{lstlisting}[language={}]
+rdr pass on vtnet0 inet proto tcp from ! <blocked_ips> to (vtnet0) port = 2222 -> 192.168.20.10 port 22
+rdr pass on vtnet0 inet proto tcp from ! <blocked_ips> to (vtnet0) port = http -> 192.168.20.10 port 80
+\end{lstlisting}
+
+After the change, a request to the web server from the blocked address ends in
+\texttt{Connection timed out}.
+
+\keypoint{\textbf{Main lesson.} A closed case records the analyst's work; it does not prove that
+the attack is stopped. A containment step is complete only once its effect has been tested.}
+
+\section{Adversary emulation results}
+A CALDERA discovery operation against WS-01 is visible in Wazuh through the following
+techniques: Ingress Tool Transfer (T1105), PowerShell (T1059.001), File Deletion (T1070.004),
+Account Discovery (T1087), Security Software Discovery (T1518.001) and Valid Accounts (T1078).
+Windows Defender blocks the CALDERA agent, so its real-time protection is switched off for the
+duration of an exercise; this is itself a useful observation about the first line of defence, and
+the results describe visibility under that modified policy.
+
+The workstation profile (ADV-03) combines \texttt{whoami}, \texttt{systeminfo},
+\texttt{ipconfig}, \texttt{tasklist} and the creation of a local account, and is observed through
+rules 100101, 100102 and 100200--100202. The account creation requires the agent to run with
+administrator rights.
+
+\section{MITRE ATT\&CK coverage}
+\begin{table}[H]
+\centering\small
+\caption{Coverage of the custom rules}\label{tab:coverage}
+\begin{tabularx}{\linewidth}{@{}lXl@{}}
+\toprule
+\textbf{Tactic} & \textbf{Techniques} & \textbf{Rules} \\
+\midrule
+Reconnaissance    & T1595 & 100104 \\
+Credential Access & T1110.001, T1003.008 & 100103, 100105, 100106, 100212 \\
+Persistence       & T1136.001 & 100101, 100211 \\
+Discovery         & T1033, T1082, T1016, T1057 & 100102, 100200--100202 \\
+Lateral Movement  & T1021.004 & 100100, 100210 \\
+\bottomrule
+\end{tabularx}
+\end{table}
+The thirteen rules cover \textbf{nine techniques across five tactics}.
+
+\section{CTI and assistant results}
+On 18 December the collection dashboard reports the figures of Table~\ref{tab:ctires}. Live
+records, historical attributes and archive rows are different counting units and overlap, so they
+must not be added together.
+
+\begin{table}[H]
+\centering\small
+\caption{Threat data collected (snapshot of 18 December 2026)}\label{tab:ctires}
+\begin{tabular}{@{}lrrr@{}}
+\toprule
+\textbf{Provider} & \textbf{Live records} & \textbf{Historical attributes} & \textbf{Archive rows} \\
+\midrule
+ThreatFox     & 21\,149 & 184\,150 & 184\,321 \\
+URLhaus       & 2\,905  & 298\,530 & 298\,569 \\
+MalwareBazaar & 363     & 0        & 1\,198\,933 \\
+Feodo Tracker & 5       & --       & -- \\
+\bottomrule
+\end{tabular}
+\end{table}
+
+The same snapshot lists 1\,828 CISA KEV records, 3\,559 advisory entries, 444\,338 NVD archive
+rows and 427\,306 EPSS rows. The assistant index holds 155 vulnerabilities, 16 assets, eight
+reports and four MISP review events (296 passages), and its 21 software tests pass. These tests
+check behaviour such as alias handling and citation rejection, not the accuracy of the model.
+
+A concrete use of this chain: the package revision of Apache collected from WEB-01 lets the
+project move the assessment of CVE-2024-38475 from \emph{needs verification} to \emph{not
+affected} for that build.

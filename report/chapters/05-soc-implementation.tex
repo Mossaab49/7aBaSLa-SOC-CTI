@@ -1,0 +1,263 @@
+\chapter{Implementation of the SOC}\label{ch:soc}
+
+This chapter describes the defensive side of the platform, built by Mossaab Saouti: the virtual
+enterprise, its network controls, its services, the SIEM with its custom detections, the
+connection to threat intelligence and the incident-response platform.
+
+\section{Virtual lab on the hypervisor}
+The enterprise runs on PC1 with \tool{KVM}, \tool{libvirt} and \tool{virt-manager}. KVM is part
+of the Linux kernel, which makes it light and stable on the Arch-based host. Two \emph{isolated}
+virtual networks, \texttt{lab-lan} and \texttt{lab-dmz}, have no IP address on the host side, so
+the host cannot bypass the firewall. The WAN side of the firewall uses the NAT network of libvirt.
+
+\begin{table}[H]
+\centering\small
+\caption{Virtual machines of the enterprise}\label{tab:vms}
+\begin{tabular}{@{}llcl@{}}
+\toprule
+\textbf{Machine} & \textbf{System} & \textbf{vCPU / RAM / disk} & \textbf{Zone} \\
+\midrule
+OPNsense & OPNsense 26.7 (FreeBSD)      & 2 / 2\,GB / 20\,GB   & WAN, LAN, DMZ \\
+DC-01    & Windows Server 2025 Standard & 2 / 4\,GB / 60\,GB   & LAN \\
+FILE-01  & Ubuntu Server 26.04 LTS      & 1 / 1.5\,GB / 20\,GB & LAN \\
+WS-01    & Windows 10 Pro 22H2          & 2 / 4\,GB / 50\,GB   & LAN \\
+WEB-01   & Ubuntu Server 26.04 LTS      & 1 / 2\,GB / 20\,GB   & DMZ \\
+\bottomrule
+\end{tabular}
+\end{table}
+
+The firewall always starts first, then the domain controller, because the file server looks up its
+accounts in the domain. The network and several virtual machines are created by scripts, so the
+lab can be rebuilt, and snapshots allow every exercise to be rolled back. The machines are
+administered over SSH from the host through port forwards on the firewall (WAN ports 2222, 2223
+and 2224 lead to WEB-01, WS-01 and FILE-01).
+
+\section{Firewall: OPNsense}
+\tool{OPNsense} has three interfaces: WAN, LAN (\texttt{192.168.10.1}) and DMZ
+(\texttt{192.168.20.1}). The policy is \emph{deny by default}. Aliases name the groups of
+addresses used by the rules: \texttt{rfc1918} (all private networks), \texttt{wazuh\_ports} (1514
+and 1515) and \texttt{blocked\_ips} (addresses banned during incident response). Rules are read
+from top to bottom and the first match wins. Table~\ref{tab:fwrules} shows the DMZ, the most
+exposed zone.
+
+\begin{table}[H]
+\centering\small
+\caption{Firewall rules of the DMZ interface}\label{tab:fwrules}
+\begin{tabularx}{\linewidth}{@{}clllX@{}}
+\toprule
+\textbf{\#} & \textbf{Action} & \textbf{Destination} & \textbf{Port} & \textbf{Purpose} \\
+\midrule
+1 & Pass  & SOC server (PC2) & 1514, 1515 & Send logs to Wazuh \\
+2 & Pass  & SOC server (PC2) & ICMP & Test the link \\
+3 & Block & \texttt{rfc1918} & any & No access to private networks, so never to the LAN \\
+4 & Pass  & any & any & Remaining traffic, which is Internet only \\
+\bottomrule
+\end{tabularx}
+\end{table}
+
+On the LAN, the default ``allow all'' rule is replaced by three rules: logs to Wazuh, block LAN to
+DMZ, then allow the rest. On the WAN, only the port forwards are open (HTTP to the web server and
+the SSH administration ports). The web interface of the firewall is never opened on the WAN.
+Figure~\ref{fig:soc-segmentation.png} shows the segmentation at work: the first hop of both a LAN
+and a DMZ machine is the firewall, and a ping from the DMZ to the LAN loses 100\,\% of the packets.
+
+\capture[0.95]{soc-segmentation.png}{Segmentation evidence: firewall console, routes through OPNsense and DMZ-to-LAN traffic blocked}
+
+\section{Intrusion detection and prevention: Suricata}
+\tool{Suricata} runs inside OPNsense on the WAN interface with the ET Open rule sets
+(\texttt{emerging-scan}, \texttt{emerging-exploit}, \texttt{emerging-attack\_response}) and the
+abuse.ch blacklists. It writes its events to \texttt{eve.json}, which the Wazuh agent of the
+firewall forwards to the SIEM together with the firewall log. The reference test is an Nmap script
+scan launched from the WAN side:
+
+\begin{lstlisting}[language=bash]
+sudo nmap -sS -p 80 --script http-headers 192.168.122.202
+\end{lstlisting}
+
+In \textbf{IDS mode} (PCAP capture), the scan raises the signatures SID~2009358
+(\emph{ET SCAN Nmap Scripting Engine}) and SID~2024364 (\emph{ET SCAN Possible Nmap User-Agent}),
+and Wazuh receives them as rule 86601 (Figure~\ref{fig:soc-suricata-wazuh.png}). In
+\textbf{IPS mode} (Netmap capture), Suricata sits inside the traffic path. With \emph{both}
+signatures set to \texttt{drop}, since the same scan triggers both, the action recorded for the
+same command becomes \texttt{blocked}.
+
+\capture[0.92]{soc-suricata-wazuh.png}{Suricata events received by Wazuh}
+
+\section{Enterprise services}
+\subsection{Active Directory (DC-01)}
+DC-01 provides Active Directory, DNS and Kerberos for the domain \texttt{7aBaSLa.lab}
+(NetBIOS \texttt{7ABASLA}). It separates an administrative account, member of the Domain Admins,
+from an ordinary employee account. WS-01 and FILE-01 are both joined to the domain, so one user
+identity can be followed from a Windows logon to a file access on Linux.
+
+\begin{lstlisting}[language={}]
+Install-ADDSForest -DomainName 7aBaSLa.lab -DomainNetbiosName 7ABASLA -InstallDns
+\end{lstlisting}
+
+\subsection{File server (FILE-01)}
+FILE-01 is a Linux member server that publishes a share with \tool{Samba}, restricted to the
+domain users. An employee opens it from the workstation with single sign-on, thanks to Kerberos.
+The Linux audit system watches the shared folder for writes and attribute changes:
+
+\begin{lstlisting}[language=bash]
+-w /srv/partage -p wa -k partage
+\end{lstlisting}
+
+The key \texttt{partage} is declared in the audit-key list of Wazuh, which turns each change into
+an alert naming the user, the program and the address of the workstation. Two problems had to be
+solved: Samba first lacked a Kerberos key for the \texttt{cifs} service, so Windows refused a
+correct password; and the audit records reached Wazuh without raising alerts until the manager
+knew the audit key.
+
+\subsection{Web application (WEB-01)}
+WEB-01 sits in the DMZ and hosts \emph{7aBaSLa Store}, a small fictitious shop written in PHP with
+SQLite and served by Apache; all of its data is fake. The application writes its own security
+events, which the Wazuh agent collects with the Apache access log:
+
+\begin{lstlisting}[language={}]
+webapp: event=login_failed ip=192.168.122.1 user=alice
+webapp: event=upload_rejected ip=... user=alice name=shell.php mime=text/x-php
+\end{lstlisting}
+
+This matters because a rejected login can return a successful HTTP status: only the application
+event tells the SOC what really happened.
+
+\section{SIEM: Wazuh}
+\tool{Wazuh} 4.14.11 runs on PC2 in Docker as a single-node stack: the \emph{manager} decodes
+events and evaluates rules, the \emph{indexer} stores them and the \emph{dashboard} presents them.
+All agents use the fixed VPN address of PC2. On the Windows machines, \tool{Sysmon} with the
+SwiftOnSecurity configuration records process creation with its command line, which the standard
+Windows logs do not show.
+
+\begin{table}[H]
+\centering\small
+\caption{Wazuh agents and log sources}\label{tab:agents}
+\begin{tabularx}{\linewidth}{@{}lllX@{}}
+\toprule
+\textbf{ID} & \textbf{Agent} & \textbf{Machine} & \textbf{Log sources} \\
+\midrule
+001 & \texttt{ubuntu-web}  & WEB-01  & Apache, web application, SSH \\
+002 & \texttt{win10}       & WS-01   & Windows events, Sysmon \\
+003 & \texttt{opnsense-fw} & OPNsense & Suricata \texttt{eve.json}, firewall log \\
+004 & \texttt{DC-01}       & DC-01   & Windows security events (logons), Sysmon \\
+005 & \texttt{FILE-01}     & FILE-01 & \texttt{auditd}, SSH, \texttt{sudo} \\
+\bottomrule
+\end{tabularx}
+\end{table}
+
+\section{Custom detection rules}
+The default rule set of Wazuh holds thousands of rules, but it knows nothing about our company.
+We therefore wrote \textbf{thirteen custom detection rules}, grouped under \texttt{cti\_lab} and
+tagged with MITRE ATT\&CK identifiers (Table~\ref{tab:rules}). A further rule, 100149, turns a
+threat-intelligence match into an alert. The full files are in Appendix~\ref{app:rules}.
+
+\begin{table}[H]
+\centering\small
+\caption{Custom Wazuh rules}\label{tab:rules}
+\begin{tabularx}{\linewidth}{@{}ccXll@{}}
+\toprule
+\textbf{Rule} & \textbf{Level} & \textbf{Detects} & \textbf{ATT\&CK} & \textbf{Playbook} \\
+\midrule
+\multicolumn{5}{@{}l}{\emph{Network, accounts and web application}}\\
+100100 & 7  & SSH login of the web administrator & T1021.004 & -- \\
+100101 & 12 & New Windows account & T1136.001 & PB3 \\
+100102 & 8  & \texttt{whoami} on Windows & T1033 & PB3 \\
+100103 & 10 & Five SSH failures from one IP in 120\,s & T1110.001 & PB1 \\
+100104 & 10 & Attack blocked by the Suricata IPS & T1595 & PB2 \\
+100105 & 5  & Failed login on the web store & T1110.001 & -- \\
+100106 & 10 & Five web login failures from one IP in 120\,s & T1110.001 & PB1 \\
+\midrule
+\multicolumn{5}{@{}l}{\emph{Windows discovery}}\\
+100200 & 5  & \texttt{systeminfo} & T1082 & -- \\
+100201 & 5  & \texttt{ipconfig} & T1016 & -- \\
+100202 & 5  & \texttt{tasklist} & T1057 & -- \\
+\midrule
+\multicolumn{5}{@{}l}{\emph{Sensitive actions on Linux servers}}\\
+100210 & 7  & SSH login of the file-server administrator & T1021.004 & -- \\
+100211 & 10 & New Linux user & T1136.001 & -- \\
+100212 & 10 & \texttt{sudo} access to \texttt{/etc/shadow} & T1003.008 & -- \\
+\midrule
+100149 & 12 & Alert value known in MISP (F12) & -- & PB2 \\
+\bottomrule
+\end{tabularx}
+\end{table}
+
+\subsection{Design of the rules}
+A custom rule builds on a parent rule that has already decoded the log, and only adds the
+condition that matters to us. Three techniques are used:
+\begin{itemize}
+  \item \textbf{Field filtering.} Rule 100104 takes the generic Suricata rule 86601 and keeps only
+        events whose action is \texttt{blocked}, so a prevented attack is never confused with a
+        mere signature match. The Windows rules filter the program path of Sysmon event~1.
+  \item \textbf{Frequency correlation.} One failed login is normal; rules 100103 and 100106 fire
+        only after five failures from the same address within two minutes.
+  \item \textbf{Calibrated severity.} \texttt{systeminfo}, \texttt{ipconfig} and
+        \texttt{tasklist} are also used by administrators, so they stay at level~5: what is
+        suspicious is their succession. A new account is level~12.
+\end{itemize}
+
+Each rule is checked with \texttt{wazuh-analysisd -t}, tried on a sample log with
+\texttt{wazuh-logtest} and then confirmed by performing the real action on the machine.
+Figure~\ref{fig:soc-wazuh-rules.png} shows the seven network, account and web rules firing on
+real actions.
+
+\capture[0.95]{soc-wazuh-rules.png}{Custom rules 100100--100106 raised by real actions in the Wazuh dashboard}
+
+\section{Connecting the SOC to threat intelligence}
+\subsection{Automatic lookup from Wazuh to MISP (F12)}
+For every alert of level~5 or higher, the Wazuh manager runs the integration
+\texttt{custom-misp}. It extracts the IP addresses and file hashes of the alert, queries the MISP
+API over the VPN with a read-only key and, when a value is known, injects a new event that rule
+100149 turns into a level-12 alert. The original alert keeps its own rule and severity; the match
+only adds context. A match therefore means \emph{``this value is known''}, not \emph{``this
+action was malicious''}: the analyst still judges the action itself.
+
+In the other direction, a second integration, \texttt{custom-misp-push}, records the indicators
+of \texttt{cti\_lab} alerts in a daily MISP event through the API. It skips values that MISP
+already holds and the addresses of our own machines, so the database is not flooded.
+
+\subsection{On-demand lookup from Cortex}
+From a TheHive case, the analyst can run the Cortex analyzer \texttt{MISP\_2\_1} on an observable
+to see which MISP events mention it. An early test with another analyzer on the public DNS
+address \texttt{8.8.8.8} returned an old association from 2019, a textbook false positive that
+shows why the source and date of an indicator must always be read.
+
+\section{Incident response: TheHive, Cortex and playbooks}
+\tool{TheHive} manages incidents as \emph{cases} with tasks and observables, and \tool{Cortex}
+analyses the observables. Both run in Docker on PC2 behind HTTPS port 9443, because Wazuh already
+uses port 443.
+
+\subsection{From alert to case}
+Rather than adding an orchestration server for a few stable decisions, a short Python
+integration, \texttt{custom-thehive.py}, forwards six rules to TheHive. For each alert it:
+\begin{enumerate}
+  \item extracts the observables (IP, SHA-256 hash, host name, Windows account) and discards the
+        addresses of our own machines;
+  \item creates a TheHive alert with the rule, severity, time and MITRE technique;
+  \item pre-selects the matching playbook;
+  \item avoids duplicates: the same rule with the same observables in the same hour gives one alert.
+\end{enumerate}
+
+\subsection{Response playbooks}
+Three playbooks, created by script as case templates, guide the analyst through the same five
+tasks (Table~\ref{tab:playbooks}).
+
+\begin{table}[H]
+\centering\small
+\caption{Incident-response playbooks}\label{tab:playbooks}
+\begin{tabularx}{\linewidth}{@{}l>{\raggedright\arraybackslash}X>{\raggedright\arraybackslash}X>{\raggedright\arraybackslash}X@{}}
+\toprule
+\textbf{Task} & \textbf{PB1 -- Brute force} & \textbf{PB2 -- Scan or web attack} & \textbf{PB3 -- Windows account} \\
+\midrule
+Rules       & 100103, 100106 & 100104, 100149 & 100101, 100102 \\
+\midrule
+1. Verify   & How many failures? Any success after? & Which signature? Was all of it blocked? & Who created it? Was it planned? \\
+2. Analyse  & MISP analyzer on the IP & MISP analyzer on the IP & Logs of the previous 30 minutes \\
+3. Contain  & Add IP to \texttt{blocked\_ips} & Add IP to \texttt{blocked\_ips} & Disable the account \\
+4. Clean up & Close sessions, change password & Read web logs, look for new files & Delete account, check admins \\
+5. Conclude & \multicolumn{3}{c}{ATT\&CK technique, summary, true or false positive} \\
+\bottomrule
+\end{tabularx}
+\end{table}
+
+\capture[0.9]{s4-04-thehive-playbook.png}{Brute-force case handled with playbook PB1 in TheHive}

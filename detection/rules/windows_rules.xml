@@ -1,0 +1,30 @@
+<group name="cti_lab,">
+
+  <rule id="100200" level="5">
+    <if_group>sysmon_event1</if_group>
+    <field name="win.eventdata.image" type="pcre2">(?i)\\systeminfo\.exe$</field>
+    <description>CTI-LAB: systeminfo executed by $(win.eventdata.user)</description>
+    <mitre>
+      <id>T1082</id>
+    </mitre>
+  </rule>
+
+  <rule id="100201" level="5">
+    <if_group>sysmon_event1</if_group>
+    <field name="win.eventdata.image" type="pcre2">(?i)\\ipconfig\.exe$</field>
+    <description>CTI-LAB: ipconfig executed by $(win.eventdata.user)</description>
+    <mitre>
+      <id>T1016</id>
+    </mitre>
+  </rule>
+
+  <rule id="100202" level="5">
+    <if_group>sysmon_event1</if_group>
+    <field name="win.eventdata.image" type="pcre2">(?i)\\tasklist\.exe$</field>
+    <description>CTI-LAB: tasklist executed by $(win.eventdata.user)</description>
+    <mitre>
+      <id>T1057</id>
+    </mitre>
+  </rule>
+
+</group>

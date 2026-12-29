@@ -1,0 +1,81 @@
+\chapter{Background}\label{ch:background}
+
+This chapter introduces the concepts and standards the project relies on, so that the rest of the
+report can use them without further explanation.
+
+\section{Cyber Threat Intelligence}
+\textbf{Cyber Threat Intelligence (CTI)} is information about threats that has been collected,
+analysed and placed in context, so that people can make decisions with it. A raw list of IP
+addresses is only \emph{data}; it becomes \emph{intelligence} once we know what it means and how
+to act on it. CTI is usually described at three levels:
+\begin{itemize}
+  \item \textbf{Strategic}: trends and risks for decision-makers (who targets our sector, and why).
+  \item \textbf{Operational}: campaigns and the way attackers work, their \emph{TTPs}.
+  \item \textbf{Tactical}: technical \textbf{Indicators of Compromise (IOCs)} for the SOC tools,
+        such as IP addresses, domains, URLs and file hashes.
+\end{itemize}
+Intelligence follows a cycle: \emph{planning}, \emph{collection}, \emph{processing},
+\emph{analysis}, \emph{dissemination} and \emph{feedback}. The CTI part of this project
+implements that cycle with public feeds, a sharing platform and a knowledge base.
+
+\section{Security Operations Center and SIEM}
+A \textbf{SOC} is the combination of people and tools that monitor the security of an
+organisation. Its central tool is the \textbf{SIEM} (Security Information and Event Management).
+A SIEM receives the logs of many machines, normalises them into one format and applies
+\emph{rules}. When a rule matches, the SIEM raises an \emph{alert} with a severity level. An
+analyst then reviews the alert and, if it is a genuine incident, opens a \emph{case} and
+responds. \textbf{SOAR} (Security Orchestration, Automation and Response) adds structured,
+repeatable response: standard \emph{playbooks} and automation reduce the time between detection
+and action.
+
+\section{Intrusion detection and prevention}
+An \textbf{IDS} (Intrusion Detection System) reads network traffic and compares it with
+\emph{signatures}, known attack patterns, and raises alerts. An \textbf{IPS} (Intrusion
+Prevention System) sits \emph{inside} the traffic path, so that when a signature with a
+\texttt{drop} action matches, the offending packet is blocked rather than merely logged. Suricata
+can operate in either mode, and the project uses both.
+
+\section{MITRE ATT\&CK}
+\textbf{MITRE ATT\&CK} is a free, public knowledge base of real-world attacker behaviour. It is
+organised into \emph{tactics} (the goal of a step, for example \emph{Discovery} or
+\emph{Credential Access}) and \emph{techniques} (how the goal is achieved, for example T1110
+\emph{Brute Force}). Each technique has a stable identifier. By tagging detections, intelligence
+and emulated attacks with these identifiers, the SOC and the CTI side speak a common language: a
+Wazuh alert, a MISP event and an OpenCTI report can all point to the same technique.
+
+\section{STIX and the Traffic Light Protocol}
+\textbf{STIX 2.1} (Structured Threat Information eXpression) is a standard JSON format for
+describing and exchanging threat intelligence: indicators, malware, attack patterns, threat
+actors, infrastructure and the relations between them. OpenCTI stores all of its knowledge as
+STIX objects. The \textbf{Traffic Light Protocol (TLP)} marks how widely a piece of information
+may be shared: \texttt{TLP:CLEAR} (public), \texttt{TLP:GREEN}, \texttt{TLP:AMBER} (limited to
+the organisation) and \texttt{TLP:RED} (named recipients only).
+
+\section{Tools used in the project}
+Table~\ref{tab:tools} lists the tools the project relies on. All the security tools are free and
+almost all are open source; the Windows systems, and the Sysmon utility that runs on them, are the
+proprietary exception, used to represent a realistic enterprise.
+
+\begin{table}[H]
+\centering
+\caption{Free and open-source tools used in the project}\label{tab:tools}
+\begin{tabularx}{\linewidth}{@{}lX@{}}
+\toprule
+\textbf{Tool} & \textbf{Role in the project} \\
+\midrule
+KVM / libvirt         & Hypervisor that runs the virtual enterprise on the lab host \\
+OPNsense              & Firewall and router between the WAN, LAN and DMZ zones \\
+Suricata              & IDS/IPS inside OPNsense, with the ET Open rule set \\
+Wazuh                 & SIEM: log collection, detection rules, alerts and dashboard \\
+Sysmon / auditd       & Detailed system logging on Windows / Linux \\
+Windows Server (AD DS)& Domain controller: users, Kerberos and DNS \\
+Samba                 & Linux file server joined to the Windows domain \\
+TheHive / Cortex      & Case management and automated analysis of observables \\
+MISP                  & Collection and sharing of IOCs and threat feeds \\
+OpenCTI               & CTI knowledge base in STIX, linked to MITRE ATT\&CK \\
+CALDERA               & Adversary emulation (automated attack scenarios) \\
+Ollama                & Local large-language-model runtime for the AI assistant \\
+Tailscale             & Private VPN (WireGuard) linking the three computers \\
+\bottomrule
+\end{tabularx}
+\end{table}
