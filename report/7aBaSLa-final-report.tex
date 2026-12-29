@@ -80,25 +80,60 @@
 %  Title page
 % =====================================================================
 \begin{titlepage}
-  \centering
-  \IfFileExists{figures/logo-ensat.png}{\includegraphics[height=2.4cm]{logo-ensat.png}\\[0.7cm]}{}
-  {\large Abdelmalek Essaadi University}\\[0.15cm]
-  {\large National School of Applied Sciences of Tangier}\\[0.15cm]
-  {\large Cybersecurity Engineering}\\[2.0cm]
-  {\color{ensablue}\rule{\linewidth}{1.2pt}}\\[0.5cm]
-  {\Huge\bfseries\color{ensablue} 7aBaSLa}\\[0.3cm]
-  {\LARGE\bfseries\color{ensablue} An Integrated Security Operations Center\\[0.15cm]
-   and Cyber Threat Intelligence Platform}\\[0.5cm]
-  {\color{ensablue}\rule{\linewidth}{1.2pt}}\\[0.5cm]
-  {\large Design, deployment and evaluation of a free and open-source\\
-   detection, response and intelligence chain in a virtual enterprise}\\[2.0cm]
-  {\large\textbf{Prepared by}}\\[0.3cm]
-  {\Large Mossaab \textsc{Saouti}}\\[0.15cm]
-  {\Large Safwane \textsc{Damir}}
-  \vfill
-  {\large Academic year 2026--2027}
+\definecolor{ensadark}{HTML}{0B1F3A}
+\definecolor{ensacyan}{HTML}{17B6D4}
+\begin{tikzpicture}[remember picture,overlay,
+  every node/.style={inner sep=0pt,outer sep=0pt,font=\sffamily},
+  txt/.style={anchor=north west,align=left}]
+  \coordinate (TL) at (current page.north west);
+  \coordinate (BL) at (current page.south west);
+  % Dark header
+  \fill[ensadark] (TL) rectangle ([yshift=-17cm]current page.north east);
+  \fill[ensacyan] ([yshift=-17cm]TL) rectangle ([yshift=-17.18cm]current page.north east);
+  % Network decoration
+  \begin{scope}[shift={([xshift=-7.2cm,yshift=-1.2cm]current page.north east)},
+    ensacyan,opacity=0.35,line width=0.6pt]
+    \draw (0.3,-0.4)--(2.2,-1.5)--(4.4,-0.5)--(6.3,-1.9)--(5.2,-3.8)--(2.9,-3.2)--(2.2,-1.5);
+    \draw (2.9,-3.2)--(4.4,-0.5)--(5.2,-3.8);
+    \foreach \p in {(0.3,-0.4),(2.2,-1.5),(4.4,-0.5),(6.3,-1.9),(5.2,-3.8),(2.9,-3.2)}
+      \fill \p circle (3.5pt);
+  \end{scope}
+  % School
+  \node[txt,text=white] at ([xshift=2cm,yshift=-1.8cm]TL)
+    {\sffamily\bfseries Abdelmalek Essaadi University\\[3pt]
+     \sffamily\mdseries National School of Applied Sciences of Tangier\\[3pt]
+     \sffamily\mdseries Cybersecurity Engineering};
+  % Title
+  \node[txt,text=ensacyan] at ([xshift=2cm,yshift=-6cm]TL)
+    {\sffamily\bfseries\large FINAL PROJECT REPORT};
+  \node[txt,text=white] at ([xshift=2cm,yshift=-7cm]TL)
+    {\sffamily\bfseries\fontsize{54}{60}\selectfont 7aBaSLa};
+  \node[txt,text=white,text width=17cm] at ([xshift=2cm,yshift=-9.8cm]TL)
+    {\sffamily\bfseries\fontsize{22}{29}\selectfont An Integrated Security Operations Center\\
+     and Cyber Threat Intelligence Platform\par};
+  \node[txt,text=white!75!ensadark] at ([xshift=2cm,yshift=-13cm]TL)
+    {\sffamily\large Design, deployment and evaluation of a free and open-source\\[3pt]
+     \sffamily\large detection, response and intelligence chain in a virtual enterprise};
+  % Logo (optional)
+  \IfFileExists{figures/logo-ensat.png}{%
+    \node[anchor=north east] at ([xshift=-2cm,yshift=-18.2cm]current page.north east)
+      {\includegraphics[height=2.4cm]{logo-ensat.png}};}{}
+  % Tools
+  \node[txt,text=ensadark] at ([xshift=2cm,yshift=-18.4cm]TL)
+    {\sffamily\small\bfseries Wazuh \textcolor{ensacyan}{~$\bullet$~} Suricata
+     \textcolor{ensacyan}{~$\bullet$~} TheHive \textcolor{ensacyan}{~$\bullet$~} MISP
+     \textcolor{ensacyan}{~$\bullet$~} OpenCTI \textcolor{ensacyan}{~$\bullet$~} CALDERA};
+  % Authors
+  \fill[ensacyan] ([xshift=2cm,yshift=5.4cm]BL) rectangle ([xshift=2.15cm,yshift=3.2cm]BL);
+  \node[txt,text=ensadark] at ([xshift=2.6cm,yshift=5.35cm]BL)
+    {\sffamily\small\color{ensagrey}PREPARED BY\\[8pt]
+     \sffamily\Large\bfseries\color{ensadark}Mossaab Saouti\\[6pt]
+     \sffamily\Large\bfseries\color{ensadark}Safwane Damir};
+  \node[anchor=south east,align=right,text=ensadark] at ([xshift=-2cm,yshift=3.2cm]current page.south east)
+    {\sffamily\small\color{ensagrey}ACADEMIC YEAR\\[8pt]
+     \sffamily\Large\bfseries\color{ensadark}2026--2027};
+\end{tikzpicture}
 \end{titlepage}
-
 % =====================================================================
 %  Front matter
 % =====================================================================
