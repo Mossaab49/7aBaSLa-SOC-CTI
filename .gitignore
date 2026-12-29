@@ -1,0 +1,59 @@
+# Mots de passe et clés
+.env
+.env.*
+!.env.example
+logins
+creeds*/
+*.key
+*.pem
+*.p12
+*.pfx
+*.crt
+id_rsa*
+id_ed25519*
+infra/**/opencti
+infra/**/misp
+*secret*
+*password*
+wazuh_indexer_ssl_certs/
+
+# Disques de VM et ISO (trop gros)
+*.iso
+*.qcow2
+*.img
+*.vmdk
+*.vdi
+*.ova
+*.vmem
+*.vmsn
+
+# Données du site web
+apps/webapp/data/*
+!apps/webapp/data/.htaccess
+apps/webapp/uploads/*
+!apps/webapp/uploads/.gitkeep
+!apps/webapp/uploads/.htaccess
+*.db
+*.sqlite
+
+# Fichiers temporaires
+*.log
+*.zip
+*.bak
+__pycache__/
+*.pyc
+venv/
+.venv/
+node_modules/
+.DS_Store
+Thumbs.db
+
+# Fichiers créés par LaTeX
+*.aux
+*.toc
+*.lof
+*.lot
+*.out
+*.fls
+*.fdb_latexmk
+*.synctex.gz
